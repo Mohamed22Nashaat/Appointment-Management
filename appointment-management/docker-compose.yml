@@ -1,0 +1,48 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: appointment_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: appointment_management
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    container_name: appointment_api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: appointment_management
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      JWT_SECRET: change_this_secret_in_production
+      JWT_EXPIRES_IN: 1d
+      CANCELLATION_MIN_HOURS_BEFORE: 2
+    ports:
+      - '3000:3000'
+    command: >
+      sh -c "npx sequelize-cli db:migrate &&
+             npx sequelize-cli db:seed:all &&
+             node src/server.js"
+
+volumes:
+  pgdata:
